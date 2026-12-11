@@ -57,6 +57,7 @@ async function ensureUserProfileDoc(fb, fbUser, extra = {}) {
   const profile = {
     name: extra.name || fbUser.displayName || (fbUser.email ? fbUser.email.split('@')[0] : 'Sleeper'),
     email: fbUser.email || '',
+    role: extra.role || 'user',
     chronotype: extra.chronotype || 'intermediate',
     target_duration_mins: Number(extra.target_duration_mins) || 480,
     target_bedtime: extra.target_bedtime || '23:00',
@@ -367,5 +368,113 @@ export const firebaseBackend = {
       projectedDurationMins: Math.min(600, (metrics.avgDurationMins || 420) + extraMins),
       newDebtMins: Math.max(0, (metrics.sleepDebt7dMins || 0) - extraMins * 7),
     };
+  },
+
+  async adminLogin(email, password) {
+    const fb = await loadFirebase();
+    const cred = await fb.authMod.signInWithEmailAndPassword(fb.auth, email, password);
+    const profile = await ensureUserProfileDoc(fb, cred.user);
+    if (profile.role !== 'admin') {
+      await fb.authMod.signOut(fb.auth);
+      throw new Error('Access denied. Administrator role is required in Firestore.');
+    }
+    return { user: profile };
+  },
+
+  async getAdminOverview() {
+    const fb = await loadFirebase();
+    const current = fb.auth.currentUser || (await this.waitForCurrentUser());
+    if (!current) throw new Error('Administrator authentication required.');
+    const adminProfile = await ensureUserProfileDoc(fb, current);
+    if (adminProfile.role !== 'admin') throw new Error('Administrator role required.');
+
+    const usersSnap = await fb.fsMod.getDocs(fb.fsMod.collection(fb.db, 'users'));
+    const allDocs = usersSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((u) => u.role !== 'admin');
+
+    let totalLogs = 0;
+    let scoreSum = 0;
+    let scoredUsers = 0;
+    let atRiskCount = 0;
+    let activeUsers7d = 0;
+    const sevenStr = isoDateOffset(7);
+
+    const users = [];
+    for (const u of allDocs) {
+      const logsQ = fb.fsMod.query(
+        fb.fsMod.collection(fb.db, 'users', u.id, 'sleep_logs'),
+        fb.fsMod.orderBy('sleep_date', 'desc')
+      );
+      const logsSnap = await fb.fsMod.getDocs(logsQ);
+      const logs = logsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const metrics = computeDashboardMetrics(logs, u);
+      const correlations = computeFactorCorrelations(logs);
+      const suggestions = generateSuggestions({ logs, metrics, correlations, userGoals: u, stateMap: {} });
+
+      totalLogs += logs.length;
+      if (logs.length > 0) {
+        scoreSum += metrics.avgScore;
+        scoredUsers += 1;
+        if (logs[0].sleep_date >= sevenStr) activeUsers7d += 1;
+      }
+
+      let status = 'No Data';
+      if (logs.length > 0) {
+        if (metrics.avgScore < 68 || metrics.sleepDebt7dMins >= 240) {
+          status = 'At Risk';
+          atRiskCount += 1;
+        } else if (metrics.avgScore < 80 || metrics.consistencyPct < 75) {
+          status = 'Monitor';
+        } else {
+          status = 'Optimal';
+        }
+      }
+
+      users.push({
+        id: u.id,
+        name: u.name || 'User',
+        email: u.email || '',
+        chronotype: u.chronotype || 'intermediate',
+        target_duration_mins: u.target_duration_mins || 480,
+        totalLogs: logs.length,
+        latestSleepDate: logs[0]?.sleep_date || null,
+        avgScore: metrics.avgScore,
+        avgDurationMins: metrics.avgDurationMins,
+        avgEfficiency: metrics.avgEfficiency,
+        consistencyPct: metrics.consistencyPct,
+        sleepDebt7dMins: metrics.sleepDebt7dMins,
+        status,
+        topIssue: suggestions[0]?.title || 'On track',
+      });
+    }
+
+    return {
+      admin: adminProfile,
+      summary: {
+        totalUsers: users.length,
+        activeUsers7d,
+        totalLogs,
+        platformAvgScore: scoredUsers ? Math.round(scoreSum / scoredUsers) : 0,
+        atRiskCount,
+      },
+      users,
+    };
+  },
+
+  async getAdminUserDetail(userId) {
+    const fb = await loadFirebase();
+    const userSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'users', String(userId)));
+    if (!userSnap.exists()) throw new Error('User not found.');
+    const target = { id: userSnap.id, ...userSnap.data() };
+    const logsQ = fb.fsMod.query(
+      fb.fsMod.collection(fb.db, 'users', String(userId), 'sleep_logs'),
+      fb.fsMod.orderBy('sleep_date', 'desc')
+    );
+    const logsSnap = await fb.fsMod.getDocs(logsQ);
+    const logs = logsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const metrics = computeDashboardMetrics(logs, target);
+    const correlations = computeFactorCorrelations(logs);
+    const suggestions = generateSuggestions({ logs, metrics, correlations, userGoals: target, stateMap: {} });
+    const hypnogram = metrics.latestLog ? generateNightHypnogram(metrics.latestLog) : [];
+    return { user: target, metrics, correlations, suggestions, hypnogram, logs };
   },
 };

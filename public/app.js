@@ -7,13 +7,7 @@ import {
   renderConsistencyChart,
 } from './charts.js';
 import { SoundscapeEngine } from './soundscape.js';
-import { getBackend, loginDemoMode, clearDemoOverride } from './backend.js';
-import {
-  isFirebaseConfigured,
-  getActiveFirebaseConfig,
-  saveFirebaseConfig,
-  clearSavedFirebaseConfig,
-} from './firebase-config.js';
+import { getBackend, clearDemoOverride } from './backend.js';
 
 const state = {
   dashboard: null,
@@ -32,7 +26,7 @@ const PAGE_TITLES = {
   suggestions: ['Coach & What-If Simulator', 'Project improvements, tailored coaching, and 4-7-8 breathing'],
   soundscape: ['Soundscape Studio', 'Procedural pink/brown noise, ocean surf & delta wave mixer'],
   history: ['Sleep History', 'Search, edit, or export your recorded sleep sessions'],
-  profile: ['Goals & Firebase', 'Customize sleep duration targets, chronotype, and Firebase sync'],
+  profile: ['Goals & Profile', 'Customize sleep duration targets, chronotype, and cutoffs'],
 };
 
 function $(id) {
@@ -77,21 +71,10 @@ const soundEngine = new SoundscapeEngine(({ playing, statusText }) => {
 function updateBackendBadges() {
   const backend = getBackend();
   const fbActive = backend.isFirebase;
-  const dot = $('backend-mode-dot');
-  const label = $('backend-mode-label');
   const heroTag = $('hero-backend-tag');
-  const profStatus = $('profile-firebase-status');
   const sideSub = $('sidebar-backend-sub');
-
-  if (dot) dot.classList.toggle('running', fbActive);
-  if (label) label.textContent = fbActive ? 'Firebase Cloud' : 'Local / Demo';
-  if (heroTag) heroTag.textContent = fbActive ? '🔥 Firebase Auth + Firestore' : '⚡ Local SQLite Engine';
-  if (profStatus) {
-    profStatus.textContent = fbActive
-      ? `Connected to Firebase project "${getActiveFirebaseConfig().projectId}"`
-      : 'Currently running on Local SQLite / Demo Mode';
-  }
-  if (sideSub) sideSub.textContent = fbActive ? 'Firebase Cloud Sync' : 'Circadian Suite';
+  if (heroTag) heroTag.textContent = fbActive ? 'Circadian Cloud Sync' : 'Circadian Sanctuary';
+  if (sideSub) sideSub.textContent = fbActive ? 'Cloud Synced' : 'Circadian Suite';
 }
 
 // --- Navigation & Shell ---
@@ -591,33 +574,6 @@ function openReportModal() {
   $('report-modal').classList.remove('hidden');
 }
 
-// --- Firebase Config Modal ---
-function openFirebaseModal() {
-  const cfg = getActiveFirebaseConfig();
-  if (cfg && cfg.apiKey) {
-    $('fb-config-json').value = JSON.stringify(cfg, null, 2);
-  }
-  $('fb-config-error').classList.add('hidden');
-  $('firebase-modal').classList.remove('hidden');
-}
-
-function parseFirebaseConfigText(raw) {
-  const trimmed = raw.trim();
-  if (!trimmed) throw new Error('Please paste your Firebase config JSON.');
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    // Allow JS object literal format copied directly from Firebase Console (unquoted keys, trailing commas)
-    const normalized = trimmed
-      .replace(/^.*?\{/s, '{')
-      .replace(/\}[^}]*$/s, '}')
-      .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
-      .replace(/'/g, '"')
-      .replace(/,\s*}/g, '}');
-    return JSON.parse(normalized);
-  }
-}
-
 // --- Sleep Timer ---
 function stopTimerTicker() {
   if (state.timerInterval) {
@@ -755,7 +711,7 @@ function bindEvents() {
     $('login-form').classList.remove('hidden');
     $('register-form').classList.add('hidden');
     $('auth-heading').textContent = 'Welcome back';
-    $('auth-subheading').textContent = 'Sign in to view your sleep quality insights';
+    $('auth-subheading').textContent = 'Sign in to monitor and improve your sleep quality';
   });
   $('tab-register').addEventListener('click', () => {
     $('tab-register').classList.add('active');
@@ -772,18 +728,6 @@ function bindEvents() {
       if (!input) return;
       input.type = input.type === 'password' ? 'text' : 'password';
     });
-  });
-
-  $('google-signin-btn').addEventListener('click', async () => {
-    try {
-      clearDemoOverride();
-      await getBackend().loginWithGoogle();
-      await refreshDashboard();
-      showToast('Signed in with Google');
-    } catch (err) {
-      showToast(err.message, true);
-      if (!isFirebaseConfigured()) openFirebaseModal();
-    }
   });
 
   $('forgot-password-btn').addEventListener('click', async () => {
@@ -834,55 +778,12 @@ function bindEvents() {
     }
   });
 
-  $('demo-login-btn').addEventListener('click', async () => {
-    try {
-      await loginDemoMode();
-      await refreshDashboard();
-      showToast('Signed into Demo Account (14 nights loaded)');
-    } catch (err) {
-      showToast(err.message, true);
-    }
-  });
-
   $('logout-btn').addEventListener('click', async () => {
     soundEngine.stop();
     await getBackend().logout();
     clearDemoOverride();
     state.dashboard = null;
     showAuth();
-  });
-
-  // Firebase config modal triggers
-  $('open-firebase-modal-btn').addEventListener('click', openFirebaseModal);
-  $('connect-firebase-link').addEventListener('click', openFirebaseModal);
-  $('profile-firebase-btn').addEventListener('click', openFirebaseModal);
-  $('close-fb-modal-btn').addEventListener('click', () => $('firebase-modal').classList.add('hidden'));
-
-  $('clear-fb-config-btn').addEventListener('click', () => {
-    clearSavedFirebaseConfig();
-    clearDemoOverride();
-    $('firebase-modal').classList.add('hidden');
-    updateBackendBadges();
-    showToast('Switched to Local SQLite backend');
-  });
-
-  $('firebase-config-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    $('fb-config-error').classList.add('hidden');
-    try {
-      const cfg = parseFirebaseConfigText($('fb-config-json').value);
-      if (!cfg.apiKey || !cfg.projectId || !cfg.authDomain) {
-        throw new Error('Config must include apiKey, authDomain, and projectId.');
-      }
-      saveFirebaseConfig(cfg);
-      clearDemoOverride();
-      $('firebase-modal').classList.add('hidden');
-      updateBackendBadges();
-      showToast(`Firebase project "${cfg.projectId}" connected!`);
-    } catch (err) {
-      $('fb-config-error').textContent = err.message;
-      $('fb-config-error').classList.remove('hidden');
-    }
   });
 
   // Navigation

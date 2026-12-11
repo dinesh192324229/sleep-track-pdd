@@ -33,6 +33,7 @@ function createDatabase(dbPath = path.join(__dirname, '..', '..', 'data', 'sleep
       name TEXT NOT NULL,
       email TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'user',
       chronotype TEXT NOT NULL DEFAULT 'intermediate',
       target_duration_mins INTEGER NOT NULL DEFAULT 480,
       target_bedtime TEXT NOT NULL DEFAULT '23:00',
@@ -272,6 +273,103 @@ function createDatabase(dbPath = path.join(__dirname, '..', '..', 'data', 'sleep
     return demoUser;
   }
 
+  function ensureAdminAndSampleCohort() {
+    // Migration guard if upgrading an older database file
+    const cols = db.prepare('PRAGMA table_info(users)').all();
+    if (!cols.some((c) => c.name === 'role')) {
+      db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user';");
+    }
+
+    const now = new Date().toISOString();
+    const admin = db.prepare('SELECT * FROM users WHERE email = ?').get('admin@sleeptrack.app');
+    if (!admin) {
+      db.prepare(
+        `INSERT INTO users (name, email, password_hash, role, chronotype, target_duration_mins, target_bedtime, target_waketime, caffeine_cutoff, created_at)
+         VALUES (?, ?, ?, 'admin', 'intermediate', 480, '23:00', '07:00', '14:00', ?)`
+      ).run('SleepTrack Admin', 'admin@sleeptrack.app', hashPassword('AdminSleep2026!'), now);
+    }
+
+    // Seed two additional cohort users so Admin User Tracking shows a rich multi-user view
+    const cohort = [
+      {
+        name: 'Maya Patel',
+        email: 'maya@sleeptrack.app',
+        chronotype: 'early',
+        target_duration_mins: 480,
+        target_bedtime: '22:15',
+        target_waketime: '06:15',
+        nights: [
+          { daysAgo: 4, bedtime: '22:15', waketime: '06:20', latency: 10, awakeCount: 0, awakeMins: 0, rest: 5, mood: 'energized', ex: 1, wind: 1, temp: 'cool', notes: 'Great deep sleep.' },
+          { daysAgo: 3, bedtime: '22:30', waketime: '06:15', latency: 12, awakeCount: 0, awakeMins: 0, rest: 5, mood: 'refreshed', ex: 1, wind: 1, temp: 'cool', notes: 'Steady routine.' },
+          { daysAgo: 2, bedtime: '22:20', waketime: '06:25', latency: 11, awakeCount: 1, awakeMins: 5, rest: 4, mood: 'refreshed', ex: 1, wind: 1, temp: 'cool', notes: 'No screens after 9:30 PM.' },
+          { daysAgo: 1, bedtime: '22:10', waketime: '06:15', latency: 9, awakeCount: 0, awakeMins: 0, rest: 5, mood: 'energized', ex: 1, wind: 1, temp: 'cool', notes: 'Peak readiness.' },
+        ],
+      },
+      {
+        name: 'Liam Chen',
+        email: 'liam@sleeptrack.app',
+        chronotype: 'owl',
+        target_duration_mins: 480,
+        target_bedtime: '23:30',
+        target_waketime: '07:30',
+        nights: [
+          { daysAgo: 4, bedtime: '01:25', waketime: '07:00', latency: 42, awakeCount: 3, awakeMins: 30, rest: 2, mood: 'groggy', caf: 1, scr: 1, str: 1, temp: 'warm', notes: 'Late coffee and gaming.' },
+          { daysAgo: 3, bedtime: '01:10', waketime: '06:50', latency: 36, awakeCount: 2, awakeMins: 22, rest: 2, mood: 'tired', caf: 1, scr: 1, meal: 1, temp: 'warm', notes: 'Restless night.' },
+          { daysAgo: 2, bedtime: '00:50', waketime: '07:05', latency: 33, awakeCount: 2, awakeMins: 18, rest: 2, mood: 'tired', scr: 1, str: 1, temp: 'comfortable', notes: 'High workload stress.' },
+          { daysAgo: 1, bedtime: '01:15', waketime: '06:45', latency: 38, awakeCount: 2, awakeMins: 25, rest: 1, mood: 'groggy', caf: 1, scr: 1, alc: 1, temp: 'warm', notes: 'Severe sleep deficit.' },
+        ],
+      },
+    ];
+
+    for (const member of cohort) {
+      const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(member.email);
+      if (exists) continue;
+      const info = db
+        .prepare(
+          `INSERT INTO users (name, email, password_hash, role, chronotype, target_duration_mins, target_bedtime, target_waketime, caffeine_cutoff, created_at)
+           VALUES (?, ?, ?, 'user', ?, ?, ?, ?, '14:00', ?)`
+        )
+        .run(
+          member.name,
+          member.email,
+          hashPassword('SleepWell2026!'),
+          member.chronotype,
+          member.target_duration_mins,
+          member.target_bedtime,
+          member.target_waketime,
+          now
+        );
+      const u = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+      seedDefaultRoutine(u.id);
+      for (const n of member.nights) {
+        insertSleepLogRow(
+          u.id,
+          {
+            sleep_date: isoDateOffset(n.daysAgo),
+            bedtime: n.bedtime,
+            waketime: n.waketime,
+            latency_mins: n.latency,
+            awakenings_count: n.awakeCount,
+            awake_mins: n.awakeMins,
+            restfulness: n.rest,
+            mood: n.mood,
+            factor_caffeine_late: n.caf || 0,
+            factor_screen_before_bed: n.scr || 0,
+            factor_exercise: n.ex || 0,
+            factor_late_meal: n.meal || 0,
+            factor_alcohol: n.alc || 0,
+            factor_high_stress: n.str || 0,
+            factor_wind_down: n.wind || 0,
+            room_temp: n.temp,
+            notes: n.notes,
+          },
+          u
+        );
+      }
+    }
+  }
+
+  ensureAdminAndSampleCohort();
   ensureDemoUser();
 
   return {

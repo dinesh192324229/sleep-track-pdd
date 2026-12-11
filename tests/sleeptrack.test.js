@@ -170,6 +170,8 @@ test('Full HTTP API workflow: demo auth, dashboard, log CRUD, timer, routine, ex
 
     // 7. Static assets & generated artwork
     for (const asset of [
+      '/admin',
+      '/admin.js',
       '/images/login-hero.jpg',
       '/images/dashboard-banner.jpg',
       '/images/soundscape-art.jpg',
@@ -182,6 +184,30 @@ test('Full HTTP API workflow: demo auth, dashboard, log CRUD, timer, routine, ex
       const assetRes = await fetch(`${baseUrl}${asset}`);
       assert.equal(assetRes.status, 200, `Expected 200 for ${asset}`);
     }
+
+    // 8. Admin role enforcement & user tracking endpoints
+    const nonAdminAttempt = await fetch(`${baseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'demo@sleeptrack.app', password: 'SleepWell2026!' }),
+    });
+    assert.equal(nonAdminAttempt.status, 403);
+
+    const adminLoginRes = await fetch(`${baseUrl}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@sleeptrack.app', password: 'AdminSleep2026!' }),
+    });
+    assert.equal(adminLoginRes.status, 200);
+    const adminCookie = adminLoginRes.headers.get('set-cookie').split(';')[0];
+
+    const overview = await fetch(`${baseUrl}/api/admin/overview`, { headers: { Cookie: adminCookie } }).then((r) => r.json());
+    assert.ok(overview.summary.totalUsers >= 3);
+    assert.ok(overview.users.some((u) => u.email === 'liam@sleeptrack.app' && u.status === 'At Risk'));
+
+    const firstUserId = overview.users[0].id;
+    const detail = await fetch(`${baseUrl}/api/admin/users/${firstUserId}`, { headers: { Cookie: adminCookie } }).then((r) => r.json());
+    assert.ok(detail.user && Array.isArray(detail.logs));
   } finally {
     server.close();
   }

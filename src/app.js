@@ -189,7 +189,7 @@ function createApp(dbPath) {
   }
 
   function serveStatic(reqPath, res) {
-    const safePath = reqPath === '/' ? '/index.html' : reqPath;
+    const safePath = reqPath === '/' ? '/index.html' : reqPath === '/admin' ? '/admin.html' : reqPath;
     const normalized = path.normalize(safePath).replace(/^(\.\.[/\\])+/, '');
     const filePath = path.join(PUBLIC_DIR, normalized);
 
@@ -342,6 +342,21 @@ function createApp(dbPath) {
         );
       }
 
+      if (pathname === '/api/admin/login' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const email = String(body.email || '').trim().toLowerCase();
+        const password = String(body.password || '');
+        const adminUser = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+        if (!adminUser || !verifyPassword(password, adminUser.password_hash)) {
+          return sendJson(res, 401, { error: 'Invalid administrator credentials.' });
+        }
+        if (adminUser.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Access denied. Administrator role is required.' });
+        }
+        const cookie = createSessionCookie(adminUser.id);
+        return sendJson(res, 200, { user: sanitizeUser(adminUser) }, { 'Set-Cookie': cookie });
+      }
+
       // Require authenticated user for remaining routes
       const user = getSessionUser(req);
       if (!user) {
@@ -350,6 +365,109 @@ function createApp(dbPath) {
 
       if (pathname === '/api/auth/me' && method === 'GET') {
         return sendJson(res, 200, { user: sanitizeUser(user) });
+      }
+
+      // --- Admin User Tracking Endpoints ---
+      if (pathname === '/api/admin/overview' && method === 'GET') {
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Administrator access required.' });
+        }
+        const trackedUsers = db
+          .prepare("SELECT * FROM users WHERE role != 'admin' ORDER BY created_at DESC")
+          .all();
+
+        let totalLogs = 0;
+        let scoreSum = 0;
+        let scoredUsers = 0;
+        let atRiskCount = 0;
+        let activeUsers7d = 0;
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+        const sevenStr = sevenDaysAgo.toISOString().slice(0, 10);
+
+        const usersList = trackedUsers.map((u) => {
+          const logs = db
+            .prepare('SELECT * FROM sleep_logs WHERE user_id = ? ORDER BY sleep_date DESC, id DESC LIMIT 30')
+            .all(u.id);
+          const metrics = computeDashboardMetrics(logs, u);
+          const correlations = computeFactorCorrelations(logs);
+          const suggestions = generateSuggestions({ logs, metrics, correlations, userGoals: u, stateMap: {} });
+
+          totalLogs += logs.length;
+          if (logs.length > 0) {
+            scoreSum += metrics.avgScore;
+            scoredUsers += 1;
+            if (logs[0].sleep_date >= sevenStr) activeUsers7d += 1;
+          }
+
+          let status = 'No Data';
+          if (logs.length > 0) {
+            if (metrics.avgScore < 68 || metrics.sleepDebt7dMins >= 240) {
+              status = 'At Risk';
+              atRiskCount += 1;
+            } else if (metrics.avgScore < 80 || metrics.consistencyPct < 75) {
+              status = 'Monitor';
+            } else {
+              status = 'Optimal';
+            }
+          }
+
+          return {
+            id: u.id,
+            name: u.name,
+            email: u.email,
+            chronotype: u.chronotype,
+            target_duration_mins: u.target_duration_mins,
+            totalLogs: logs.length,
+            latestSleepDate: logs[0]?.sleep_date || null,
+            avgScore: metrics.avgScore,
+            avgDurationMins: metrics.avgDurationMins,
+            avgEfficiency: metrics.avgEfficiency,
+            consistencyPct: metrics.consistencyPct,
+            sleepDebt7dMins: metrics.sleepDebt7dMins,
+            status,
+            topIssue: suggestions[0]?.title || 'On track',
+          };
+        });
+
+        return sendJson(res, 200, {
+          admin: sanitizeUser(user),
+          summary: {
+            totalUsers: usersList.length,
+            activeUsers7d,
+            totalLogs,
+            platformAvgScore: scoredUsers ? Math.round(scoreSum / scoredUsers) : 0,
+            atRiskCount,
+          },
+          users: usersList,
+        });
+      }
+
+      const adminUserMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
+      if (adminUserMatch && method === 'GET') {
+        if (user.role !== 'admin') {
+          return sendJson(res, 403, { error: 'Administrator access required.' });
+        }
+        const targetId = Number(adminUserMatch[1]);
+        const target = db.prepare('SELECT * FROM users WHERE id = ?').get(targetId);
+        if (!target) {
+          return sendJson(res, 404, { error: 'Tracked user not found.' });
+        }
+        const logs = db
+          .prepare('SELECT * FROM sleep_logs WHERE user_id = ? ORDER BY sleep_date DESC, id DESC LIMIT 30')
+          .all(target.id);
+        const metrics = computeDashboardMetrics(logs, target);
+        const correlations = computeFactorCorrelations(logs);
+        const suggestions = generateSuggestions({ logs, metrics, correlations, userGoals: target, stateMap: {} });
+        const hypnogram = metrics.latestLog ? generateNightHypnogram(metrics.latestLog) : [];
+        return sendJson(res, 200, {
+          user: sanitizeUser(target),
+          metrics,
+          correlations,
+          suggestions,
+          hypnogram,
+          logs,
+        });
       }
 
       if (pathname === '/api/dashboard' && method === 'GET') {
