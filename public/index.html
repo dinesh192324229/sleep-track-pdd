@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SleepTrack — Circadian Sleep Intelligence</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1020'/%3E%3Cpath d='M42 38A16 16 0 0 1 26 22a15.8 15.8 0 0 1 2.1-7.9A18 18 0 1 0 49.9 35.9 15.8 15.8 0 0 1 42 38Z' fill='%23818cf8'/%3E%3Ccircle cx='44' cy='19' r='3' fill='%232dd4bf'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="aurora-canvas" aria-hidden="true">
+    <div class="aurora-blob blob-1"></div>
+    <div class="aurora-blob blob-2"></div>
+    <div class="aurora-blob blob-3"></div>
+  </div>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Split-Screen Luxury Auth / Welcome Screen -->
+  <div id="auth-view" class="auth-split-shell hidden">
+    <section class="auth-visual-pane">
+      <img src="/images/login-hero.jpg" alt="Serene midnight bedroom overlooking aurora borealis" class="auth-hero-img" />
+      <div class="auth-visual-overlay"></div>
+      <div class="auth-visual-content">
+        <div class="auth-brand-row">
+          <div class="logo-mark">☾</div>
+          <div>
+            <div class="logo-title">SleepTrack</div>
+            <div class="logo-sub">Circadian Intelligence</div>
+          </div>
+        </div>
+
+        <div class="auth-headline-block">
+          <span class="brand-badge"><span class="moon-dot"></span> Sleep Monitoring &amp; Quality Suite</span>
+          <h1>Master Your Night.<br />Transform Your Morning.</h1>
+          <p>
+            Track ultradian sleep cycles, uncover hidden lifestyle correlations, simulate habit improvements, and drift off with offline soundscapes.
+          </p>
+        </div>
+
+        <div class="auth-floating-preview glass-card">
+          <div class="preview-stat">
+            <span class="preview-label">Sleep Score</span>
+            <strong class="preview-num teal">91</strong>
+          </div>
+          <div class="preview-divider"></div>
+          <div class="preview-stat">
+            <span class="preview-label">Actual Rest</span>
+            <strong class="preview-num">7h 48m</strong>
+          </div>
+          <div class="preview-divider"></div>
+          <div class="preview-stat">
+            <span class="preview-label">Efficiency</span>
+            <strong class="preview-num indigo">94.5%</strong>
+          </div>
+          <div class="preview-divider"></div>
+          <div class="preview-stat">
+            <span class="preview-label">Deep + REM</span>
+            <strong class="preview-num amber">46%</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="auth-form-pane">
+      <div class="auth-form-box">
+        <div class="auth-top-bar">
+          <div>
+            <h2 id="auth-heading">Welcome back</h2>
+            <p class="muted-text" id="auth-subheading">Sign in to view your sleep quality insights</p>
+          </div>
+          <button type="button" id="open-firebase-modal-btn" class="backend-pill">
+            <span id="backend-mode-dot" class="status-dot"></span>
+            <span id="backend-mode-label">Local / Demo</span>
+          </button>
+        </div>
+
+        <button type="button" id="google-signin-btn" class="btn-google">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/>
+          </svg>
+          <span>Continue with Google (Firebase)</span>
+        </button>
+
+        <div class="auth-divider"><span>or with email</span></div>
+
+        <div class="auth-tabs">
+          <button type="button" id="tab-login" class="auth-tab active">Sign In</button>
+          <button type="button" id="tab-register" class="auth-tab">Create Account</button>
+        </div>
+
+        <form id="login-form" class="auth-form">
+          <div class="form-group">
+            <label for="login-email">Email Address</label>
+            <input id="login-email" type="email" required placeholder="you@example.com" autocomplete="email" />
+          </div>
+          <div class="form-group">
+            <div class="label-row">
+              <label for="login-password">Password</label>
+              <button type="button" id="forgot-password-btn" class="link-btn">Forgot password?</button>
+            </div>
+            <div class="password-wrap">
+              <input id="login-password" type="password" required placeholder="Enter password" autocomplete="current-password" />
+              <button type="button" class="eye-btn" data-toggle-pw="login-password" aria-label="Toggle password">👁</button>
+            </div>
+          </div>
+          <p id="login-error" class="form-error hidden"></p>
+          <button type="submit" class="btn btn-primary btn-full btn-lg">Sign In to SleepTrack</button>
+        </form>
+
+        <form id="register-form" class="auth-form hidden">
+          <div class="form-group">
+            <label for="reg-name">Full Name</label>
+            <input id="reg-name" type="text" required placeholder="Alex Rivera" />
+          </div>
+          <div class="form-group">
+            <label for="reg-email">Email Address</label>
+            <input id="reg-email" type="email" required placeholder="alex@example.com" />
+          </div>
+          <div class="form-group">
+            <label for="reg-password">Password (6+ characters)</label>
+            <div class="password-wrap">
+              <input id="reg-password" type="password" required minlength="6" placeholder="Create strong password" />
+              <button type="button" class="eye-btn" data-toggle-pw="reg-password" aria-label="Toggle password">👁</button>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="reg-target-hours">Sleep Goal (hrs)</label>
+              <input id="reg-target-hours" type="number" step="0.5" min="5" max="11" value="8" />
+            </div>
+            <div class="form-group">
+              <label for="reg-waketime">Target Wake Time</label>
+              <input id="reg-waketime" type="time" value="07:00" />
+            </div>
+          </div>
+          <p id="reg-error" class="form-error hidden"></p>
+          <button type="submit" class="btn btn-primary btn-full btn-lg">Create SleepTrack Account</button>
+        </form>
+
+        <div class="auth-divider"><span>instant interactive preview</span></div>
+
+        <button type="button" id="demo-login-btn" class="btn btn-demo btn-full">
+          <span>✨ Launch Instant Demo (14 Nights Seeded)</span>
+        </button>
+
+        <div class="auth-footer-links">
+          <span class="muted-text">Want cloud sync?</span>
+          <button type="button" id="connect-firebase-link" class="link-btn">Configure Firebase Project →</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Main Application Shell -->
+  <div id="app-view" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <div class="logo-mark">☾</div>
+        <div>
+          <div class="logo-title">SleepTrack</div>
+          <div id="sidebar-backend-sub" class="logo-sub">Circadian Suite</div>
+        </div>
+      </div>
+
+      <div class="streak-banner" id="sidebar-streak-banner">
+        <span class="streak-flame">🔥</span>
+        <div>
+          <div id="sidebar-streak-val" class="streak-val">0-Night Streak</div>
+          <div class="muted-text" style="font-size:0.72rem;">Consistent morning check-ins</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <button type="button" class="nav-item active" data-page="overview">
+          <span class="nav-icon">◐</span>
+          <span>Overview</span>
+        </button>
+        <button type="button" class="nav-item" data-page="analytics">
+          <span class="nav-icon">〰</span>
+          <span>Hypnogram &amp; Cycles</span>
+        </button>
+        <button type="button" class="nav-item" data-page="suggestions">
+          <span class="nav-icon">✦</span>
+          <span>Coach &amp; Simulator</span>
+          <span id="nav-badge-suggestions" class="nav-badge hidden">0</span>
+        </button>
+        <button type="button" class="nav-item" data-page="soundscape">
+          <span class="nav-icon">🎧</span>
+          <span>Soundscape Studio</span>
+          <span id="nav-sound-active" class="sound-dot hidden"></span>
+        </button>
+        <button type="button" class="nav-item" data-page="history">
+          <span class="nav-icon">☰</span>
+          <span>Sleep History</span>
+        </button>
+        <button type="button" class="nav-item" data-page="profile">
+          <span class="nav-icon">⚙</span>
+          <span>Goals &amp; Firebase</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-pill">
+          <div id="user-avatar" class="avatar">A</div>
+          <div class="user-meta">
+            <div id="user-name-label" class="user-name">Alex Rivera</div>
+            <div id="user-goal-label" class="user-goal">Goal: 8.0h • Wake 07:00</div>
+          </div>
+        </div>
+        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm btn-full">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="mobile-menu-btn" class="icon-btn mobile-only" aria-label="Toggle Menu">☰</button>
+          <div>
+            <div class="topbar-title-row">
+              <h2 id="page-title">Sleep Overview</h2>
+              <span id="circadian-live-pill" class="pill pill-teal">Circadian Live</span>
+            </div>
+            <p id="page-subtitle" class="topbar-sub">Circadian readiness, ultradian hypnogram, and recovery intelligence</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" id="open-report-btn" class="btn btn-secondary btn-sm">📄 Sleep Report</button>
+          <div id="sleep-timer-widget" class="timer-pill">
+            <span id="timer-status-dot" class="status-dot"></span>
+            <span id="timer-label">Sleep Timer</span>
+            <button type="button" id="timer-toggle-btn" class="btn btn-secondary btn-sm">Start Bedtime</button>
+          </div>
+          <button type="button" id="open-log-modal-btn" class="btn btn-primary">+ Log Sleep</button>
+        </div>
+      </header>
+
+      <main class="content-scroll">
+        <!-- PAGE 1: OVERVIEW -->
+        <section id="page-overview" class="page active">
+          <!-- Illustrated Sanctuary Hero Banner -->
+          <div class="hero-banner-card">
+            <img src="/images/dashboard-banner.jpg" alt="Night ocean aurora horizon" class="hero-banner-img" />
+            <div class="hero-banner-overlay"></div>
+            <div class="hero-banner-body">
+              <div>
+                <span class="pill pill-teal" id="hero-backend-tag">Local SQLite Engine</span>
+                <h2 id="hero-greeting">Good Morning, Alex</h2>
+                <p id="hero-insight-line" class="hero-banner-sub">Your 7-day sleep score is trending upward. Aim for lights-out by 23:15 tonight for 5 full cycles.</p>
+              </div>
+              <div class="hero-banner-actions">
+                <button type="button" class="btn btn-primary" id="hero-quick-log-btn">+ Log Last Night</button>
+                <button type="button" class="btn btn-secondary" data-goto="soundscape">🎧 Ambient Soundscape</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bento-top-grid">
+            <div class="card glass-card hero-score-card">
+              <div class="card-header-inline">
+                <span class="kpi-label">Readiness &amp; Quality Rings</span>
+                <span id="score-trend-pill" class="pill pill-teal">+0 pts</span>
+              </div>
+              <div class="rings-hero-row">
+                <div id="score-gauge-mount" class="rings-mount"></div>
+                <div class="score-meta">
+                  <div id="score-verdict" class="score-verdict">Optimal Recovery</div>
+                  <div id="latest-night-meta" class="muted-text">Last night: --</div>
+                  <div class="ring-legend">
+                    <span><i class="dot teal"></i>Score <strong id="ring-val-score">--</strong></span>
+                    <span><i class="dot indigo"></i>Eff <strong id="ring-val-eff">--%</strong></span>
+                    <span><i class="dot amber"></i>Cons <strong id="ring-val-cons">--%</strong></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card glass-card kpi-card">
+              <div class="kpi-top-icon">
+                <span class="kpi-label">7-Day Avg Sleep</span>
+                <span class="pill pill-teal" id="kpi-dur-delta">Goal</span>
+              </div>
+              <div id="kpi-avg-duration" class="kpi-value">--</div>
+              <div id="kpi-duration-sub" class="muted-text">Target: 8h 00m</div>
+              <div class="progress-track"><div id="kpi-duration-bar" class="progress-fill teal" style="width: 0%"></div></div>
+            </div>
+
+            <div class="card glass-card kpi-card">
+              <div class="kpi-top-icon">
+                <span class="kpi-label">Schedule Consistency</span>
+                <span class="pill pill-indigo">Rhythm</span>
+              </div>
+              <div id="kpi-consistency" class="kpi-value">--%</div>
+              <div id="kpi-consistency-sub" class="muted-text">Bed drift: ±--m</div>
+              <div class="progress-track"><div id="kpi-consistency-bar" class="progress-fill indigo" style="width: 0%"></div></div>
+            </div>
+
+            <div class="card glass-card kpi-card">
+              <div class="kpi-top-icon">
+                <span class="kpi-label">7-Day Sleep Debt</span>
+                <span class="pill pill-rose" id="kpi-debt-badge">Recovery</span>
+              </div>
+              <div id="kpi-sleep-debt" class="kpi-value">--</div>
+              <div id="kpi-debt-sub" class="muted-text">Social jetlag: --m</div>
+              <div class="progress-track"><div id="kpi-debt-bar" class="progress-fill rose" style="width: 0%"></div></div>
+            </div>
+          </div>
+
+          <div class="overview-grid-2">
+            <div class="card glass-card">
+              <div class="card-header">
+                <div>
+                  <h3>Latest Night Hypnogram</h3>
+                  <p id="hypnogram-subtitle" class="muted-text">Estimated ultradian sleep cycles across the night</p>
+                </div>
+                <span id="hypnogram-score-pill" class="pill pill-indigo">Score --</span>
+              </div>
+              <div id="hypnogram-mount" class="chart-mount"></div>
+            </div>
+
+            <div class="card glass-card">
+              <div class="card-header">
+                <div>
+                  <h3>24-Hour Circadian Dial</h3>
+                  <p class="muted-text">Your biological rhythm &amp; live solar/lunar marker</p>
+                </div>
+                <span id="target-wake-badge" class="pill pill-teal">Wake 07:00</span>
+              </div>
+              <div id="circadian-dial-mount" class="dial-mount"></div>
+            </div>
+          </div>
+
+          <div class="overview-grid-2">
+            <div class="card glass-card chart-card">
+              <div class="card-header">
+                <div>
+                  <h3>Sleep Duration &amp; Score Trend</h3>
+                  <p class="muted-text">Actual sleep hours vs goal with quality score curve</p>
+                </div>
+                <div class="segmented" id="trend-range-toggle">
+                  <button type="button" class="seg-btn active" data-days="7">7D</button>
+                  <button type="button" class="seg-btn" data-days="14">14D</button>
+                  <button type="button" class="seg-btn" data-days="30">30D</button>
+                </div>
+              </div>
+              <div id="trend-chart-mount" class="chart-mount"></div>
+            </div>
+
+            <div class="card glass-card tonight-card">
+              <div class="card-header">
+                <div>
+                  <h3>Sleep Debt Recovery &amp; Badges</h3>
+                  <p class="muted-text">Gradual bedtime shift + milestone progress</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" data-goto="suggestions">Coach →</button>
+              </div>
+              <div id="recovery-plan-mount"></div>
+              <div class="divider"></div>
+              <div class="mini-routine-header">
+                <h4>Tonight's Wind-Down</h4>
+                <span id="mini-routine-count" class="muted-text">0/0 done</span>
+              </div>
+              <div id="mini-routine-list" class="mini-routine-list"></div>
+            </div>
+          </div>
+
+          <div class="overview-grid-2">
+            <div class="card glass-card">
+              <div class="card-header">
+                <div>
+                  <h3>Top Personalized Suggestions</h3>
+                  <p class="muted-text">Ranked by impact on your sleep score &amp; latency</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" data-goto="suggestions">Open Coach →</button>
+              </div>
+              <div id="overview-suggestions-list" class="suggestions-stack"></div>
+            </div>
+
+            <div class="card glass-card">
+              <div class="card-header">
+                <div>
+                  <h3>Latest Night Breakdown</h3>
+                  <p id="latest-night-date" class="muted-text">Most recent recorded sleep session</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" data-goto="analytics">Deep Dive →</button>
+              </div>
+              <div id="latest-night-detail"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 2: ANALYTICS & CYCLES -->
+        <section id="page-analytics" class="page">
+          <div class="analytics-grid">
+            <div class="card glass-card">
+              <div class="card-header">
+                <div>
+                  <h3>Estimated Sleep Architecture</h3>
+                  <p class="muted-text">Deep, REM, and Light sleep proportions over recent nights</p>
+                </div>
+              </div>
+              <div id="architecture-chart-mount" class="chart-mount"></div>
+            </div>
+
+            <div class="card glass-card">
+              <div class="card-header">
+                <div>
+                  <h3>Bedtime &amp; Wake Consistency</h3>
+                  <p class="muted-text">Sleep window stability across days against your target lines</p>
+                </div>
+              </div>
+              <div id="consistency-chart-mount" class="chart-mount"></div>
+            </div>
+          </div>
+
+          <div class="analytics-grid">
+            <div class="card glass-card">
+              <div class="card-header">
+                <div>
+                  <h3>Personal Habit Impact Matrix</h3>
+                  <p class="muted-text">Measured Sleep Score &amp; duration change when each factor is present</p>
+                </div>
+              </div>
+              <div id="correlations-mount" class="correlations-list"></div>
+            </div>
+
+            <div class="card glass-card">
+              <div class="card-header">
+                <div>
+                  <h3>90-Minute Sleep Cycle Planner</h3>
+                  <p class="muted-text">Find optimal bedtimes to wake between cycles without grogginess</p>
+                </div>
+              </div>
+              <div class="cycle-calc-controls">
+                <div class="form-group">
+                  <label for="calc-waketime">Desired Wake Time</label>
+                  <input id="calc-waketime" type="time" value="07:00" />
+                </div>
+                <div class="form-group">
+                  <label for="calc-latency">Fall-Asleep Time (min)</label>
+                  <input id="calc-latency" type="number" min="0" max="90" value="15" />
+                </div>
+              </div>
+              <div id="cycle-calc-results" class="cycle-list"></div>
+              <div class="divider"></div>
+              <div class="nap-coach-box">
+                <strong>☀ Afternoon Nap Coach</strong>
+                <p class="muted-text">Take either a <strong>20-min Power Nap</strong> (light sleep refresh) or a full <strong>90-min Cycle Nap</strong> before 15:00 so nighttime sleep pressure stays intact.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 3: COACH, SIMULATOR & ROUTINE -->
+        <section id="page-suggestions" class="page">
+          <div class="card glass-card simulator-card">
+            <div class="card-header">
+              <div>
+                <h3>⚡ "What-If" Sleep Improvement Simulator</h3>
+                <p class="muted-text">Toggle habit changes to preview your projected Sleep Score &amp; weekly debt payoff</p>
+              </div>
+              <div class="sim-result-pill">
+                <span class="muted-text">Projected Score:</span>
+                <strong id="sim-projected-score" class="sim-score-num">--</strong>
+                <span id="sim-score-gain" class="pill pill-teal">+0 pts</span>
+              </div>
+            </div>
+            <div class="sim-grid">
+              <div class="sim-controls">
+                <div class="form-group">
+                  <label for="sim-extra-mins">Extra Sleep Per Night: <strong id="sim-extra-label">+30 min</strong></label>
+                  <input id="sim-extra-mins" type="range" min="0" max="90" step="15" value="30" />
+                </div>
+                <div class="factor-chips">
+                  <label class="chip-check"><input type="checkbox" id="sim-caffeine" checked /><span>☕ Cut Caffeine &gt;2 PM</span></label>
+                  <label class="chip-check"><input type="checkbox" id="sim-screens" checked /><span>📱 45m Digital Sunset</span></label>
+                  <label class="chip-check"><input type="checkbox" id="sim-exercise" /><span>🏃 Daytime Exercise</span></label>
+                  <label class="chip-check"><input type="checkbox" id="sim-cool" checked /><span>❄ Cool Room (18°C)</span></label>
+                  <label class="chip-check"><input type="checkbox" id="sim-winddown" /><span>🧘 Wind-Down Routine</span></label>
+                </div>
+              </div>
+              <div class="sim-summary-boxes">
+                <div class="stat-box">
+                  <div class="label">Projected Avg Duration</div>
+                  <div class="val" id="sim-proj-dur">--</div>
+                </div>
+                <div class="stat-box">
+                  <div class="label">Projected 7-Day Debt</div>
+                  <div class="val" id="sim-proj-debt">--</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="suggestions-layout">
+            <div class="card glass-card">
+              <div class="card-header">
+                <div>
+                  <h3>Personalized Sleep Coaching</h3>
+                  <p class="muted-text">Evidence-based actions grounded in your logs &amp; habit correlations</p>
+                </div>
+                <div class="segmented" id="suggestion-filter-tabs">
+                  <button type="button" class="seg-btn active" data-filter="active">Active</button>
+                  <button type="button" class="seg-btn" data-filter="adopted">Adopted</button>
+                  <button type="button" class="seg-btn" data-filter="all">All</button>
+                </div>
+              </div>
+              <div id="full-suggestions-list" class="suggestions-stack"></div>
+            </div>
+
+            <div class="right-column-stack">
+              <div class="card glass-card">
+                <div class="card-header">
+                  <div>
+                    <h3>Evening Wind-Down Checklist</h3>
+                    <p id="routine-adherence-label" class="muted-text">Weekly adherence: --%</p>
+                  </div>
+                </div>
+                <div id="full-routine-list" class="routine-list"></div>
+                <form id="add-routine-form" class="inline-add-form">
+                  <input id="new-routine-title" type="text" placeholder="Add wind-down habit (e.g. Read 15 mins)" required />
+                  <input id="new-routine-mins" type="number" min="0" max="600" value="30" title="Minutes before bed" />
+                  <button type="submit" class="btn btn-secondary btn-sm">Add</button>
+                </form>
+              </div>
+
+              <div class="card glass-card breathing-card">
+                <div class="card-header">
+                  <div>
+                    <h3>4-7-8 Guided Sleep Breathing</h3>
+                    <p class="muted-text">Calms nervous system &amp; lowers sleep latency</p>
+                  </div>
+                </div>
+                <div class="breathing-widget">
+                  <div id="breathing-orb" class="breathing-orb">
+                    <div id="breathing-phase" class="breathing-phase">Ready</div>
+                    <div id="breathing-count" class="breathing-count">4·7·8</div>
+                  </div>
+                  <div class="breathing-controls">
+                    <button type="button" id="breathing-toggle-btn" class="btn btn-primary">Start 4-7-8 Session</button>
+                    <span id="breathing-cycles-label" class="muted-text">0 cycles completed</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 4: SOUNDSCAPE STUDIO -->
+        <section id="page-soundscape" class="page">
+          <div class="card glass-card sound-hero-card">
+            <div class="sound-hero-layout">
+              <div class="sound-art-frame">
+                <img src="/images/soundscape-art.jpg" alt="Moonlit forest ambient soundscape" class="sound-cover-img" />
+                <div class="sound-eq-bars" id="sound-eq-bars">
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+              <div class="sound-hero-info">
+                <span class="pill pill-indigo">Web Audio Synthesizer</span>
+                <h3>Ambient Sleep Soundscape Studio</h3>
+                <p class="muted-text">Blend procedural Pink Noise, Brown Noise, Ocean Surf, and 2.5 Hz Delta Harmonics to mask sudden nighttime sounds and ease into restorative deep sleep.</p>
+                <div class="sound-master-controls">
+                  <select id="sound-fade-select" title="Auto-fade timer">
+                    <option value="0">Continuous Play</option>
+                    <option value="15">Fade out in 15 min</option>
+                    <option value="30" selected>Fade out in 30 min</option>
+                    <option value="45">Fade out in 45 min</option>
+                    <option value="60">Fade out in 60 min</option>
+                  </select>
+                  <button type="button" id="sound-master-btn" class="btn btn-primary">▶ Play Soundscape</button>
+                </div>
+                <div id="sound-timer-status" class="muted-text" style="margin-top:8px;">Stopped • Adjust layers below and press Play</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card glass-card">
+            <div class="sound-mixer-grid">
+              <div class="sound-channel">
+                <div class="sound-channel-head">
+                  <span class="sound-icon">🌧</span>
+                  <div>
+                    <h4>Pink Noise</h4>
+                    <p class="muted-text">Balanced rain-like acoustic masking</p>
+                  </div>
+                </div>
+                <input type="range" class="sound-slider" id="vol-pink" min="0" max="100" value="45" />
+                <div class="sound-val"><span id="val-pink">45</span>%</div>
+              </div>
+
+              <div class="sound-channel">
+                <div class="sound-channel-head">
+                  <span class="sound-icon">🌌</span>
+                  <div>
+                    <h4>Brown Noise</h4>
+                    <p class="muted-text">Deep, warm low-frequency rumble</p>
+                  </div>
+                </div>
+                <input type="range" class="sound-slider" id="vol-brown" min="0" max="100" value="30" />
+                <div class="sound-val"><span id="val-brown">30</span>%</div>
+              </div>
+
+              <div class="sound-channel">
+                <div class="sound-channel-head">
+                  <span class="sound-icon">🌊</span>
+                  <div>
+                    <h4>Ocean Surf</h4>
+                    <p class="muted-text">Slow rhythmic coastal wave swell</p>
+                  </div>
+                </div>
+                <input type="range" class="sound-slider" id="vol-ocean" min="0" max="100" value="25" />
+                <div class="sound-val"><span id="val-ocean">25</span>%</div>
+              </div>
+
+              <div class="sound-channel">
+                <div class="sound-channel-head">
+                  <span class="sound-icon">〰</span>
+                  <div>
+                    <h4>Delta Harmonic (2.5 Hz)</h4>
+                    <p class="muted-text">Subtle binaural-inspired deep drone</p>
+                  </div>
+                </div>
+                <input type="range" class="sound-slider" id="vol-delta" min="0" max="100" value="15" />
+                <div class="sound-val"><span id="val-delta">15</span>%</div>
+              </div>
+            </div>
+
+            <div class="sound-presets">
+              <span class="muted-text">Quick Presets:</span>
+              <button type="button" class="btn btn-secondary btn-sm" data-preset="rain">Heavy Rain</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-preset="cabin">Deep Brown Cabin</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-preset="ocean">Midnight Shore</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-preset="focus">Delta Drift</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 5: HISTORY -->
+        <section id="page-history" class="page">
+          <div class="card glass-card">
+            <div class="card-header wrap-header">
+              <div>
+                <h3>Sleep Session History</h3>
+                <p class="muted-text">Review, edit, search, or export your complete sleep log</p>
+              </div>
+              <div class="history-toolbar">
+                <input id="history-search" type="search" placeholder="Search date, mood, or notes..." />
+                <button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm">Export CSV</button>
+                <button type="button" id="export-json-btn" class="btn btn-secondary btn-sm">Export JSON</button>
+                <button type="button" id="reset-demo-btn" class="btn btn-ghost btn-sm">Seed Sample Data</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="history-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Sleep Window</th>
+                    <th>Actual Sleep</th>
+                    <th>Efficiency</th>
+                    <th>Score</th>
+                    <th>Stages (D/R/L)</th>
+                    <th>Factors</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="history-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 6: PROFILE, GOALS & FIREBASE -->
+        <section id="page-profile" class="page">
+          <div class="profile-grid">
+            <div class="card glass-card">
+              <div class="card-header">
+                <div>
+                  <h3>Sleep Goals &amp; Chronotype</h3>
+                  <p class="muted-text">Updating your goals automatically recalculates historical sleep scores</p>
+                </div>
+              </div>
+              <form id="profile-form" class="profile-form">
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="prof-name">Display Name</label>
+                    <input id="prof-name" type="text" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="prof-chronotype">Chronotype Preference</label>
+                    <select id="prof-chronotype">
+                      <option value="early">Early Bird (Lark)</option>
+                      <option value="intermediate">Intermediate</option>
+                      <option value="owl">Night Owl</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="prof-duration">Target Sleep Duration (hours)</label>
+                    <input id="prof-duration" type="number" step="0.5" min="4" max="12" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="prof-caffeine">Caffeine Cutoff Time</label>
+                    <input id="prof-caffeine" type="time" required />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="prof-bedtime">Target Bedtime</label>
+                    <input id="prof-bedtime" type="time" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="prof-waketime">Target Wake Time</label>
+                    <input id="prof-waketime" type="time" required />
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Save Sleep Goals</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="right-column-stack">
+              <div class="card glass-card">
+                <div class="card-header">
+                  <div>
+                    <h3>🔥 Firebase Cloud Backend</h3>
+                    <p id="profile-firebase-status" class="muted-text">Currently running on Local SQLite</p>
+                  </div>
+                </div>
+                <p class="muted-text" style="margin-bottom:14px;">
+                  Connect your own Firebase project (Authentication + Cloud Firestore) for real-time cloud sync and Google Sign-In.
+                </p>
+                <button type="button" id="profile-firebase-btn" class="btn btn-secondary btn-full">Configure Firebase Connection</button>
+              </div>
+
+              <div class="card glass-card">
+                <div class="card-header">
+                  <div>
+                    <h3>How SleepTrack Scores Your Night</h3>
+                    <p class="muted-text">Transparent 100-point scoring model</p>
+                  </div>
+                </div>
+                <ul class="scoring-guide">
+                  <li><strong>Duration Adequacy (40 pts):</strong> Actual sleep vs personal goal.</li>
+                  <li><strong>Sleep Efficiency (25 pts):</strong> Percentage of time in bed asleep.</li>
+                  <li><strong>Restfulness (20 pts):</strong> Morning 1–5 refreshment rating.</li>
+                  <li><strong>Continuity &amp; Alignment (15 pts):</strong> Latency, awakenings &amp; bedtime drift.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Firebase Configuration Modal -->
+  <div id="firebase-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fb-modal-title">
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="fb-modal-title">🔥 Connect Firebase Backend</h3>
+          <p class="muted-text">Paste your Firebase Web App config from Firebase Console → Project Settings</p>
+        </div>
+        <button type="button" id="close-fb-modal-btn" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <form id="firebase-config-form">
+        <div class="form-group">
+          <label for="fb-config-json">Firebase Config JSON (or JS object properties)</label>
+          <textarea id="fb-config-json" rows="7" placeholder='{
+  "apiKey": "AIza...",
+  "authDomain": "your-app.firebaseapp.com",
+  "projectId": "your-app",
+  "storageBucket": "your-app.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}'></textarea>
+        </div>
+        <p class="muted-text" style="margin-bottom:12px;">
+          Enable <strong>Email/Password</strong> &amp; <strong>Google</strong> in Firebase Authentication and create a <strong>Cloud Firestore</strong> database (rules included in <code>firestore.rules</code>).
+        </p>
+        <p id="fb-config-error" class="form-error hidden"></p>
+        <div class="modal-footer">
+          <button type="button" id="clear-fb-config-btn" class="btn btn-ghost">Use Local SQLite Instead</button>
+          <button type="submit" class="btn btn-primary">Save &amp; Activate Firebase</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Log / Edit Sleep Modal -->
+  <div id="sleep-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-title">Log Sleep Session</h3>
+          <p class="muted-text">Record last night's timing, quality, and evening factors</p>
+        </div>
+        <button type="button" id="close-modal-btn" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <form id="sleep-log-form" class="modal-body">
+        <input type="hidden" id="log-id" />
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="log-date">Night Date</label>
+            <input id="log-date" type="date" required />
+          </div>
+          <div class="form-group">
+            <label for="log-bedtime">Bedtime</label>
+            <input id="log-bedtime" type="time" required />
+          </div>
+          <div class="form-group">
+            <label for="log-waketime">Wake Time</label>
+            <input id="log-waketime" type="time" required />
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="log-latency">Time to Fall Asleep (min)</label>
+            <input id="log-latency" type="number" min="0" max="240" value="15" />
+          </div>
+          <div class="form-group">
+            <label for="log-awakenings">Awakenings (count)</label>
+            <input id="log-awakenings" type="number" min="0" max="20" value="0" />
+          </div>
+          <div class="form-group">
+            <label for="log-awake-mins">Total Awake Mins</label>
+            <input id="log-awake-mins" type="number" min="0" max="240" value="0" />
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label>Restfulness (1–5)</label>
+            <div id="restfulness-picker" class="rating-picker">
+              <button type="button" data-val="1">1</button>
+              <button type="button" data-val="2">2</button>
+              <button type="button" data-val="3">3</button>
+              <button type="button" data-val="4" class="active">4</button>
+              <button type="button" data-val="5">5</button>
+            </div>
+            <input id="log-restfulness" type="hidden" value="4" />
+          </div>
+          <div class="form-group">
+            <label for="log-mood">Morning Mood</label>
+            <select id="log-mood">
+              <option value="energized">Energized</option>
+              <option value="refreshed" selected>Refreshed</option>
+              <option value="okay">Okay</option>
+              <option value="tired">Tired</option>
+              <option value="groggy">Groggy</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="log-temp">Room Temperature</label>
+            <select id="log-temp">
+              <option value="cool">Cool (Ideal)</option>
+              <option value="comfortable" selected>Comfortable</option>
+              <option value="warm">Warm</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="log-noise">Noise Environment</label>
+          <select id="log-noise">
+            <option value="quiet" selected>Quiet</option>
+            <option value="moderate">Moderate</option>
+            <option value="noisy">Noisy</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Pre-Sleep Lifestyle Factors (select all that apply)</label>
+          <div class="factor-chips">
+            <label class="chip-check"><input type="checkbox" id="fac-caffeine" /><span>☕ Late Caffeine (&gt;2 PM)</span></label>
+            <label class="chip-check"><input type="checkbox" id="fac-screen" /><span>📱 Screens &lt;1h Before Bed</span></label>
+            <label class="chip-check"><input type="checkbox" id="fac-exercise" /><span>🏃 Daytime Exercise</span></label>
+            <label class="chip-check"><input type="checkbox" id="fac-meal" /><span>🍽 Late Heavy Meal</span></label>
+            <label class="chip-check"><input type="checkbox" id="fac-alcohol" /><span>🍷 Evening Alcohol</span></label>
+            <label class="chip-check"><input type="checkbox" id="fac-stress" /><span>⚡ High Evening Stress</span></label>
+            <label class="chip-check"><input type="checkbox" id="fac-winddown" /><span>🧘 Wind-Down Routine</span></label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="log-notes">Sleep Notes</label>
+          <textarea id="log-notes" rows="2" placeholder="Dreams, disruptions, or anything notable..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="cancel-modal-btn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Sleep Log</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Printable Sleep Report Modal -->
+  <div id="report-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="report-title">
+    <div class="modal-card glass-card report-modal-card">
+      <div class="modal-header no-print">
+        <div>
+          <h3 id="report-title">Clinical-Style Sleep Summary Report</h3>
+          <p class="muted-text">Print or save as PDF for personal review</p>
+        </div>
+        <div class="btn-group-inline">
+          <button type="button" id="print-report-btn" class="btn btn-primary btn-sm">🖨 Print / Save PDF</button>
+          <button type="button" id="close-report-btn" class="icon-btn" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div id="report-content" class="report-content"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

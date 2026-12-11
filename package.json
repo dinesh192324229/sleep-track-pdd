@@ -1,0 +1,23 @@
+{
+  "name": "sleeptrack",
+  "version": "1.0.0",
+  "description": "SleepTrack: A Sleep Monitoring and Suggestion Application for Improving Sleep Quality",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "sleep-tracking",
+    "health",
+    "circadian-rhythm",
+    "sleep-quality",
+    "analytics",
+    "recommendations"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
