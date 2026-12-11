@@ -45,6 +45,10 @@ const localBackend = {
   getCycles: (waketime, latency) =>
     httpJson(`/api/cycles?waketime=${encodeURIComponent(waketime)}&latency=${encodeURIComponent(latency)}`),
   simulate: (body) => httpJson('/api/simulate', { method: 'POST', body: JSON.stringify(body) }),
+  adminLogin: (email, password) =>
+    httpJson('/api/admin/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  getAdminOverview: () => httpJson('/api/admin/overview'),
+  getAdminUserDetail: (id) => httpJson(`/api/admin/users/${encodeURIComponent(id)}`),
 };
 
 export function getBackend() {

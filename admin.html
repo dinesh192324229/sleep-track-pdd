@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SleepTrack Admin — User Sleep Monitoring Portal</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1020'/%3E%3Cpath d='M42 38A16 16 0 0 1 26 22a15.8 15.8 0 0 1 2.1-7.9A18 18 0 1 0 49.9 35.9 15.8 15.8 0 0 1 42 38Z' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="aurora-canvas" aria-hidden="true">
+    <div class="aurora-blob blob-1"></div>
+    <div class="aurora-blob blob-2"></div>
+  </div>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Separate Admin Login Screen -->
+  <div id="admin-auth-view" class="admin-auth-shell hidden">
+    <div class="admin-login-card glass-card">
+      <div class="admin-shield-badge">
+        <span>🛡</span>
+        <span>Administrator Access Only</span>
+      </div>
+      <h1>SleepTrack Admin</h1>
+      <p class="muted-text" style="margin-bottom:22px;">
+        Sign in to monitor registered users, sleep scores, sleep debt alerts, and engagement trends.
+      </p>
+
+      <form id="admin-login-form">
+        <div class="form-group">
+          <label for="admin-email">Administrator Email</label>
+          <input id="admin-email" type="email" required placeholder="admin@sleeptrack.app" autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label for="admin-password">Password</label>
+          <div class="password-wrap">
+            <input id="admin-password" type="password" required placeholder="Enter admin password" autocomplete="current-password" />
+            <button type="button" class="eye-btn" id="admin-toggle-pw" aria-label="Toggle password">👁</button>
+          </div>
+        </div>
+        <p id="admin-login-error" class="form-error hidden"></p>
+        <button type="submit" class="btn btn-primary btn-full btn-lg">Sign In to Admin Console</button>
+      </form>
+
+      <div class="admin-login-footer">
+        <a href="/" class="link-btn">← Back to User Login</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin User Tracking Dashboard -->
+  <div id="admin-app-view" class="admin-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="logo-mark" style="background:linear-gradient(135deg,#fbbf24,#f97316);">🛡</div>
+        <div>
+          <div class="topbar-title-row">
+            <h2>SleepTrack Admin Console</h2>
+            <span class="pill pill-amber">User Monitoring</span>
+          </div>
+          <p id="admin-signed-label" class="topbar-sub">Signed in as Administrator</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a href="/" class="btn btn-ghost btn-sm">User App ↗</a>
+        <button type="button" id="admin-refresh-btn" class="btn btn-secondary btn-sm">↻ Refresh</button>
+        <button type="button" id="admin-logout-btn" class="btn btn-ghost btn-sm">Sign Out</button>
+      </div>
+    </header>
+
+    <main class="content-scroll">
+      <div class="bento-top-grid" style="grid-template-columns: repeat(4, 1fr);">
+        <div class="card glass-card kpi-card">
+          <span class="kpi-label">Registered Users</span>
+          <div id="adm-total-users" class="kpi-value">--</div>
+          <div id="adm-active-users" class="muted-text">Active (7d): --</div>
+        </div>
+        <div class="card glass-card kpi-card">
+          <span class="kpi-label">Total Sleep Logs</span>
+          <div id="adm-total-logs" class="kpi-value">--</div>
+          <div class="muted-text">Across all tracked users</div>
+        </div>
+        <div class="card glass-card kpi-card">
+          <span class="kpi-label">Platform Avg Score</span>
+          <div id="adm-avg-score" class="kpi-value">--</div>
+          <div class="muted-text">Cohort 7-day average</div>
+        </div>
+        <div class="card glass-card kpi-card">
+          <span class="kpi-label">Users At Risk</span>
+          <div id="adm-at-risk" class="kpi-value" style="color:var(--rose);">--</div>
+          <div class="muted-text">Score &lt; 68 or Debt ≥ 4h</div>
+        </div>
+      </div>
+
+      <div class="card glass-card" style="margin-top:20px;">
+        <div class="card-header wrap-header">
+          <div>
+            <h3>Tracked Users Overview</h3>
+            <p class="muted-text">Click "Inspect" on any user to view their hypnogram, trends, and coaching alerts</p>
+          </div>
+          <div class="history-toolbar">
+            <input id="admin-user-search" type="search" placeholder="Search name, email, or issue..." />
+            <div class="segmented" id="admin-status-filter">
+              <button type="button" class="seg-btn active" data-status="all">All</button>
+              <button type="button" class="seg-btn" data-status="At Risk">At Risk</button>
+              <button type="button" class="seg-btn" data-status="Monitor">Monitor</button>
+              <button type="button" class="seg-btn" data-status="Optimal">Optimal</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Status</th>
+                <th>Avg Score</th>
+                <th>Avg Sleep</th>
+                <th>Consistency</th>
+                <th>7d Debt</th>
+                <th>Logs / Latest</th>
+                <th>Primary Recommendation</th>
+                <th>Inspect</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Inspect Tracked User Modal -->
+  <div id="admin-user-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card glass-card report-modal-card" style="max-width:860px;">
+      <div class="modal-header">
+        <div>
+          <h3 id="inspect-user-name">User Details</h3>
+          <p id="inspect-user-meta" class="muted-text"></p>
+        </div>
+        <button type="button" id="close-inspect-btn" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div id="inspect-user-body" class="report-content">
+        <div class="report-grid" id="inspect-kpis"></div>
+        <div>
+          <h4 style="margin-bottom:8px;">Latest Night Hypnogram</h4>
+          <div id="inspect-hypnogram" class="chart-mount"></div>
+        </div>
+        <div>
+          <h4 style="margin-bottom:8px;">Sleep Score &amp; Duration Trend</h4>
+          <div id="inspect-trend" class="chart-mount"></div>
+        </div>
+        <div>
+          <h4 style="margin-bottom:8px;">Top Personalized Suggestions</h4>
+          <div id="inspect-suggestions" class="suggestions-stack"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>
