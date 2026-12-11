@@ -33,6 +33,13 @@ async function loadFirebase() {
     const app = existing || appMod.initializeApp(cfg, 'sleeptrack');
     const auth = authMod.getAuth(app);
     const db = fsMod.getFirestore(app);
+
+    if (cfg.measurementId) {
+      import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-analytics.js`)
+        .then((anMod) => anMod.isSupported().then((ok) => ok && anMod.getAnalytics(app)))
+        .catch(() => {});
+    }
+
     return { app, auth, db, authMod, fsMod };
   })();
   return fbPromise;
