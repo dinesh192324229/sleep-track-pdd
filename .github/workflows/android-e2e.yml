@@ -1,0 +1,104 @@
+name: Android Appium E2E & GitHub Pages Reporting
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  android-appium-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stage 1 - Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Stage 2 - Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Stage 3 - Setup Flutter & Node.js
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Stage 4 - Build Android Debug APK
+        run: |
+          cd sleeptrack_flutter
+          flutter pub get
+          flutter test
+          flutter build apk --debug
+
+      - name: Stage 5 - Install Appium & UiAutomator2 Driver
+        run: |
+          npm install -g appium
+          appium driver install uiautomator2
+          cd appium-android-e2e
+          npm ci
+
+      - name: Stage 6 - Boot Android Emulator, Start Appium & Run E2E
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb wait-for-device
+            adb install -r sleeptrack_flutter/build/app/outputs/flutter-apk/app-debug.apk
+            appium --port 4723 > appium-server.log 2>&1 &
+            for i in $(seq 1 20); do
+              if curl -sf http://127.0.0.1:4723/status > /dev/null; then break; fi
+              sleep 2
+            done
+            cd appium-android-e2e
+            node tests/run-android-e2e.js
+
+      - name: Stage 7 - Upload Artifacts (30 Days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-appium-e2e-results-${{ github.run_number }}
+          retention-days: 30
+          path: |
+            Test Results/Android/
+            appium-server.log
+
+      - name: Stage 8 - Stage Historical Reports for GitHub Pages
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          mkdir -p pages-reports/reports/latest pages-reports/reports/history/build-${{ github.run_number }}
+          cp -r "Test Results/Android/HTML/"* pages-reports/reports/latest/ || true
+          cp -r "Test Results/Android/Summary/"* pages-reports/reports/latest/ || true
+          cp -r "Test Results/Android/Screenshots" pages-reports/reports/latest/ || true
+          cp -r "Test Results/Android/Logs" pages-reports/reports/latest/ || true
+          cp -r pages-reports/reports/latest/* pages-reports/reports/history/build-${{ github.run_number }}/ || true
+
+      - name: Stage 9 - Publish Reports to GitHub Pages
+        if: always() && github.event_name != 'pull_request'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./pages-reports
+          keep_files: true
+
+      - name: Stage 10 - Publish GitHub Actions Summary
+        if: always()
+        run: |
+          if [ -f "Test Results/Android/Summary/summary.md" ]; then
+            cat "Test Results/Android/Summary/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi

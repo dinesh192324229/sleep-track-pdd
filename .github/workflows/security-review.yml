@@ -1,0 +1,45 @@
+name: Backend Security, API & Load Testing Review
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  security-and-load-review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run Root Unit & HTTP Integration Tests
+        run: node --test tests/*.test.js
+
+      - name: Run SAST, DAST, Functional API & 100-VU Baseline Load Tests
+        run: |
+          cd security-and-load-tests
+          npm ci
+          node run-all.js
+
+      - name: Upload Vulnerability & Load Test Results (30 Days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-and-load-results-${{ github.run_number }}
+          retention-days: 30
+          path: |
+            Vulnerability Test Results/
+
+      - name: Publish Security & Load Summary
+        if: always()
+        run: |
+          cat "Vulnerability Test Results/executive-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          cat "Vulnerability Test Results/performance-report.md" >> "$GITHUB_STEP_SUMMARY"

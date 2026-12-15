@@ -1,0 +1,13 @@
+{
+  "name": "sleeptrack-appium-android-e2e",
+  "version": "1.0.0",
+  "description": "SleepTrack Android Appium E2E Automation & 7-Sheet Excel/HTML Reporting",
+  "main": "tests/run-android-e2e.js",
+  "scripts": {
+    "test": "node tests/run-android-e2e.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "webdriverio": "^9.7.0"
+  }
+}

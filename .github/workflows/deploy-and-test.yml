@@ -1,0 +1,97 @@
+name: Web Build, Deploy & Live Selenium E2E
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+env:
+  BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+
+jobs:
+  build-test-deploy-and-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stage 1 - Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Stage 2 - Setup Node.js 24 & Flutter
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Stage 3 - Install Dependencies & Run Unit/Widget Tests
+        run: |
+          node --test tests/*.test.js
+          cd sleeptrack_flutter
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Stage 4 - Build Flutter Web Release
+        run: |
+          cd sleeptrack_flutter
+          flutter build web --release --base-href "/${{ github.event.repository.name }}/flutter/"
+
+      - name: Stage 5 - Prepare GitHub Pages Payload
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p gh-pages-staging/flutter gh-pages-staging/reports/web
+          cp -r public/* gh-pages-staging/
+          cp -r sleeptrack_flutter/build/web/* gh-pages-staging/flutter/
+          if [ -d "Test Results/Web/HTML" ]; then cp -r "Test Results/Web/HTML/"* gh-pages-staging/reports/web/; fi
+
+      - name: Stage 6 - Deploy to GitHub Pages (gh-pages)
+        if: github.event_name != 'pull_request'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./gh-pages-staging
+          keep_files: true
+
+      - name: Stage 7 - Wait & Verify Live Deployment
+        if: github.event_name != 'pull_request'
+        run: |
+          sleep 15
+          for i in 1 2 3 4 5; do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}")
+            echo "Attempt $i: HTTP $STATUS"
+            if [ "$STATUS" = "200" ]; then break; fi
+            sleep 10
+          done
+          [ "$STATUS" = "200" ]
+
+      - name: Stage 8 - Install Selenium & Run Live Web E2E Tests
+        run: |
+          cd selenium-web-e2e
+          npm ci
+          BASE_URL="${{ env.BASE_URL }}" HEADLESS=true node tests/run-e2e.js
+
+      - name: Stage 9 - Upload Artifacts (30 Days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-web-e2e-results-${{ github.run_number }}
+          retention-days: 30
+          path: |
+            Test Results/Web/
+
+      - name: Stage 10 - Publish GitHub Actions Summary
+        if: always()
+        run: |
+          if [ -f "Test Results/Web/Summary/summary.md" ]; then
+            cat "Test Results/Web/Summary/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi

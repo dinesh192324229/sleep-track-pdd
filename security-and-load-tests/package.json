@@ -1,0 +1,13 @@
+{
+  "name": "sleeptrack-security-and-load",
+  "version": "1.0.0",
+  "description": "SleepTrack SAST/DAST, API Functional, and 100-VU Baseline Load Testing Suite",
+  "main": "run-all.js",
+  "scripts": {
+    "test": "node run-all.js"
+  },
+  "dependencies": {
+    "autocannon": "^8.0.0",
+    "exceljs": "^4.4.0"
+  }
+}
