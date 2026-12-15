@@ -1,4 +1,4 @@
-name: Android Appium E2E & GitHub Pages Reporting
+name: Android Appium E2E & Excel Reporting
 
 on:
   push:
@@ -50,7 +50,7 @@ jobs:
           cd appium-android-e2e
           npm ci
 
-      - name: Stage 6 - Boot Android Emulator, Start Appium & Run E2E
+      - name: Stage 6 - Boot Android Emulator, Start Appium & Run 300 E2E Tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -68,35 +68,21 @@ jobs:
             cd appium-android-e2e
             node tests/run-android-e2e.js
 
-      - name: Stage 7 - Upload Artifacts (30 Days)
+      - name: Stage 7 - Upload Excel & Evidence Artifacts (30 Days)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-appium-e2e-results-${{ github.run_number }}
+          name: android-appium-e2e-excel-reports-${{ github.run_number }}
           retention-days: 30
           path: |
-            Test Results/Android/
+            Test Results/Android/Excel/
+            Test Results/Android/JSON/
+            Test Results/Android/Screenshots/
+            Test Results/Android/Logs/
+            Test Results/Android/Summary/
             appium-server.log
 
-      - name: Stage 8 - Stage Historical Reports for GitHub Pages
-        if: always() && github.event_name != 'pull_request'
-        run: |
-          mkdir -p pages-reports/reports/latest pages-reports/reports/history/build-${{ github.run_number }}
-          cp -r "Test Results/Android/HTML/"* pages-reports/reports/latest/ || true
-          cp -r "Test Results/Android/Summary/"* pages-reports/reports/latest/ || true
-          cp -r "Test Results/Android/Screenshots" pages-reports/reports/latest/ || true
-          cp -r "Test Results/Android/Logs" pages-reports/reports/latest/ || true
-          cp -r pages-reports/reports/latest/* pages-reports/reports/history/build-${{ github.run_number }}/ || true
-
-      - name: Stage 9 - Publish Reports to GitHub Pages
-        if: always() && github.event_name != 'pull_request'
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./pages-reports
-          keep_files: true
-
-      - name: Stage 10 - Publish GitHub Actions Summary
+      - name: Stage 8 - Publish GitHub Actions Summary
         if: always()
         run: |
           if [ -f "Test Results/Android/Summary/summary.md" ]; then

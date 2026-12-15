@@ -49,10 +49,9 @@ jobs:
       - name: Stage 5 - Prepare GitHub Pages Payload
         if: github.event_name != 'pull_request'
         run: |
-          mkdir -p gh-pages-staging/flutter gh-pages-staging/reports/web
+          mkdir -p gh-pages-staging/flutter
           cp -r public/* gh-pages-staging/
           cp -r sleeptrack_flutter/build/web/* gh-pages-staging/flutter/
-          if [ -d "Test Results/Web/HTML" ]; then cp -r "Test Results/Web/HTML/"* gh-pages-staging/reports/web/; fi
 
       - name: Stage 6 - Deploy to GitHub Pages (gh-pages)
         if: github.event_name != 'pull_request'
@@ -74,20 +73,24 @@ jobs:
           done
           [ "$STATUS" = "200" ]
 
-      - name: Stage 8 - Install Selenium & Run Live Web E2E Tests
+      - name: Stage 8 - Install Selenium & Run 300 Live Web E2E Tests
         run: |
           cd selenium-web-e2e
           npm ci
           BASE_URL="${{ env.BASE_URL }}" HEADLESS=true node tests/run-e2e.js
 
-      - name: Stage 9 - Upload Artifacts (30 Days)
+      - name: Stage 9 - Upload Excel & Evidence Artifacts (30 Days)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: selenium-web-e2e-results-${{ github.run_number }}
+          name: selenium-web-e2e-excel-reports-${{ github.run_number }}
           retention-days: 30
           path: |
-            Test Results/Web/
+            Test Results/Web/Excel/
+            Test Results/Web/JSON/
+            Test Results/Web/Screenshots/
+            Test Results/Web/Logs/
+            Test Results/Web/Summary/
 
       - name: Stage 10 - Publish GitHub Actions Summary
         if: always()

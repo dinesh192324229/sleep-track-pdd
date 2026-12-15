@@ -1,0 +1,2 @@
+[2026-12-15T06:14:51.587Z] [INFO] Flutter mobile unit/widget suite: 11/11 passed
+[2026-12-15T06:14:51.590Z] [INFO] Appium server not detected on 127.0.0.1:4723; live device probes marked Skipped locally (full Emulator + Appium run executes in GitHub Actions android-e2e.yml).

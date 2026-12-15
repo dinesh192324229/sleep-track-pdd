@@ -2,13 +2,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ExcelJS = require('exceljs');
 
-function esc(s) {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
 async function generateAndroidReports({
   results,
   deviceInfo,
@@ -19,10 +12,9 @@ async function generateAndroidReports({
   logFile,
 }) {
   const excelDir = path.join(resultsRoot, 'Excel');
-  const htmlDir = path.join(resultsRoot, 'HTML');
   const jsonDir = path.join(resultsRoot, 'JSON');
   const summaryDir = path.join(resultsRoot, 'Summary');
-  for (const d of [excelDir, htmlDir, jsonDir, summaryDir, localReportsDir]) {
+  for (const d of [excelDir, jsonDir, summaryDir, localReportsDir]) {
     fs.mkdirSync(d, { recursive: true });
   }
 
@@ -119,7 +111,9 @@ async function generateAndroidReports({
     s7.addRow({ module: mod, ...st, rate: `${rate}%` });
   });
 
-  await wb.xlsx.writeFile(path.join(excelDir, 'Automation_Test_Report.xlsx'));
+  const mainXlsx = path.join(excelDir, 'Automation_Test_Report.xlsx');
+  await wb.xlsx.writeFile(mainXlsx);
+  fs.copyFileSync(mainXlsx, path.join(localReportsDir, 'Automation_Test_Report.xlsx'));
 
   const writeBook = async (filePath, sheet, cols, rows) => {
     const b = new ExcelJS.Workbook();
@@ -161,6 +155,7 @@ async function generateAndroidReports({
   };
   const jsonPath = path.join(jsonDir, 'execution-results.json');
   fs.writeFileSync(jsonPath, JSON.stringify(jsonPayload, null, 2), 'utf8');
+  fs.copyFileSync(jsonPath, path.join(localReportsDir, 'execution-results.json'));
 
   const summaryMd = [
     '# Android Appium E2E Execution Summary',
@@ -176,36 +171,22 @@ async function generateAndroidReports({
     `- **Skipped / Blocked:** ${skipped.length}`,
     `- **Pass Percentage:** ${passPct}%`,
     `- **Execution Duration:** ${(durationMs / 1000).toFixed(2)}s`,
+    '',
+    '## Module Breakdown',
+    '| Module | Total | Passed | Failed | Skipped |',
+    '| :--- | :---: | :---: | :---: | :---: |',
+    ...Object.entries(modStats).map(
+      ([mod, st]) => `| ${mod} | ${st.total} | ${st.passed} | ${st.failed} | ${st.skipped} |`
+    ),
+    '',
+    '## Excel Reports Generated',
+    '- `Test Results/Android/Excel/Automation_Test_Report.xlsx`',
+    '- `Test Results/Android/Excel/Passed_Test_Cases.xlsx`',
+    '- `Test Results/Android/Excel/Failed_Test_Cases.xlsx`',
+    '- `Test Results/Android/Excel/Execution_Summary.xlsx`',
   ].join('\n');
 
   fs.writeFileSync(path.join(summaryDir, 'summary.md'), summaryMd, 'utf8');
-
-  const modBars = Object.entries(modStats)
-    .map(([mod, st]) => {
-      const pct = st.total ? Math.round((st.passed / st.total) * 100) : 0;
-      return `<div style="margin:6px 0"><span>${esc(mod)} (${st.passed}/${st.total}) — ${pct}%</span></div>`;
-    })
-    .join('');
-
-  const html = `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"/><title>Android Appium E2E Report</title>
-<style>body{font-family:Inter,Segoe UI,sans-serif;background:#050814;color:#f8fafc;padding:24px;}
-.card{background:#0f172a;border:1px solid rgba(148,163,184,.2);border-radius:14px;padding:16px;margin-bottom:14px;}
-table{width:100%;border-collapse:collapse;font-size:12.5px;}th,td{padding:8px;border-bottom:1px solid rgba(148,163,184,.14);text-align:left;}
-</style></head><body>
-<h1>SleepTrack Android Appium E2E Execution Report</h1>
-<div class="card"><p>Device: ${esc(deviceInfo.device)} | Android: ${esc(deviceInfo.androidVersion)} | APK: ${esc(deviceInfo.appVersion)}</p>
-<p>Total: ${results.length} | Executed: ${executed} | Passed: ${passed.length} | Failed: ${failed.length} | Skipped: ${skipped.length} | Pass Rate: <strong>${passPct}%</strong></p></div>
-<div class="card"><h2>Module Breakdown</h2>${modBars}</div>
-<div class="card"><h2>Test Cases</h2><table><thead><tr><th>ID</th><th>Module</th><th>Name</th><th>Priority</th><th>Status</th><th>Actual</th></tr></thead>
-<tbody>${results.map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.module)}</td><td>${esc(r.name)}</td><td>${esc(r.priority)}</td><td>${esc(r.status)}</td><td>${esc(r.actual)}</td></tr>`).join('')}</tbody></table></div>
-</body></html>`;
-
-  fs.writeFileSync(path.join(htmlDir, 'execution-report.html'), html, 'utf8');
-  fs.writeFileSync(path.join(htmlDir, 'dashboard.html'), html, 'utf8');
-  fs.writeFileSync(path.join(htmlDir, 'trends.html'), html, 'utf8');
-  fs.copyFileSync(path.join(htmlDir, 'execution-report.html'), path.join(localReportsDir, 'execution-report.html'));
-  fs.copyFileSync(jsonPath, path.join(localReportsDir, 'execution-results.json'));
 
   return jsonPayload.metrics;
 }

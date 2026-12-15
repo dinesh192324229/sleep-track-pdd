@@ -2,14 +2,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ExcelJS = require('exceljs');
 
-function escHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 async function generateAllWebReports({
   results,
   baseUrl,
@@ -20,10 +12,9 @@ async function generateAllWebReports({
   logFile,
 }) {
   const excelDir = path.join(resultsRoot, 'Excel');
-  const htmlDir = path.join(resultsRoot, 'HTML');
   const jsonDir = path.join(resultsRoot, 'JSON');
   const summaryDir = path.join(resultsRoot, 'Summary');
-  for (const d of [excelDir, htmlDir, jsonDir, summaryDir, localReportsDir]) {
+  for (const d of [excelDir, jsonDir, summaryDir, localReportsDir]) {
     fs.mkdirSync(d, { recursive: true });
   }
 
@@ -47,7 +38,7 @@ async function generateAllWebReports({
     else m.skipped += 1;
   }
 
-  // 1. Automation_Test_Report.xlsx (6 required sheets)
+  // 1. Automation_Test_Report.xlsx (6 sheets)
   const wb = new ExcelJS.Workbook();
   const s1 = wb.addWorksheet('Executed Test Cases');
   s1.columns = [
@@ -121,7 +112,6 @@ async function generateAllWebReports({
   const mainXlsx = path.join(excelDir, 'Automation_Test_Report.xlsx');
   await wb.xlsx.writeFile(mainXlsx);
 
-  // Separate Passed, Failed, Summary workbooks
   const writeSingleSheetBook = async (filePath, sheetName, cols, rows) => {
     const book = new ExcelJS.Workbook();
     const ws = book.addWorksheet(sheetName);
@@ -154,7 +144,9 @@ async function generateAllWebReports({
     }))
   );
 
-  // JSON results
+  // Copy main Excel report to selenium-web-e2e/reports as well
+  fs.copyFileSync(mainXlsx, path.join(localReportsDir, 'Automation_Test_Report.xlsx'));
+
   const jsonPayload = {
     generatedAt: new Date().toISOString(),
     baseUrl,
@@ -175,21 +167,13 @@ async function generateAllWebReports({
   };
   const jsonPath = path.join(jsonDir, 'execution-results.json');
   fs.writeFileSync(jsonPath, JSON.stringify(jsonPayload, null, 2), 'utf8');
-
-  // Markdown summary
-  const topPassing = Object.entries(moduleStats)
-    .map(([mod, st]) => ({
-      mod,
-      rate: st.total ? ((st.passed / st.total) * 100).toFixed(1) : '0.0',
-    }))
-    .slice(0, 6);
+  fs.copyFileSync(jsonPath, path.join(localReportsDir, 'execution-results.json'));
 
   const summaryMd = [
-    '# Live GitHub Pages E2E Execution Summary',
+    '# Live Web Selenium E2E Execution Summary',
     '',
     `- **Deployment URL:** ${baseUrl}`,
     `- **Execution Date:** ${jsonPayload.generatedAt}`,
-    `- **Build / Deployment Status:** PASS`,
     `- **Total Test Cases:** ${results.length}`,
     `- **Executed:** ${executed}`,
     `- **Passed:** ${passed.length}`,
@@ -198,94 +182,26 @@ async function generateAllWebReports({
     `- **Pass Percentage:** ${passPct}%`,
     `- **Execution Duration:** ${(durationMs / 1000).toFixed(2)}s`,
     '',
-    '## Module Pass Rates',
-    ...topPassing.map((m) => `- **${m.mod}:** ${m.rate}%`),
+    '## Module Breakdown',
+    '| Module | Total | Passed | Failed | Pass Rate |',
+    '| :--- | :---: | :---: | :---: | :---: |',
+    ...Object.entries(moduleStats).map(([mod, st]) => {
+      const rate = st.total ? ((st.passed / st.total) * 100).toFixed(1) : '0.0';
+      return `| ${mod} | ${st.total} | ${st.passed} | ${st.failed} | ${rate}% |`;
+    }),
     '',
-    '## Failed Tests',
-    ...(failed.length
-      ? failed.slice(0, 20).map((f) => `- **${f.id}** (${f.name}): ${f.error}`)
-      : ['- None (0 failures)']),
-    '',
-    '## Artifacts Generated',
-    '- Excel Reports (`Automation_Test_Report.xlsx`, `Passed_Test_Cases.xlsx`, `Failed_Test_Cases.xlsx`, `Summary_Report.xlsx`)',
-    '- HTML Reports (`execution-report.html`, `dashboard.html`)',
-    '- Screenshots & Logs',
-    '- JSON Results (`execution-results.json`)',
+    '## Excel Reports Generated',
+    '- `Test Results/Web/Excel/Automation_Test_Report.xlsx`',
+    '- `Test Results/Web/Excel/Passed_Test_Cases.xlsx`',
+    '- `Test Results/Web/Excel/Failed_Test_Cases.xlsx`',
+    '- `Test Results/Web/Excel/Summary_Report.xlsx`',
   ].join('\n');
 
   const summaryPath = path.join(summaryDir, 'summary.md');
   fs.writeFileSync(summaryPath, summaryMd, 'utf8');
 
-  // HTML Reports
-  const modBarsHtml = Object.entries(moduleStats)
-    .map(([mod, st]) => {
-      const pct = st.total ? Math.round((st.passed / st.total) * 100) : 0;
-      return `<div class="bar-row"><span>${escHtml(mod)} (${st.passed}/${st.total})</span><div class="track"><div class="fill" style="width:${pct}%"></div></div><strong>${pct}%</strong></div>`;
-    })
-    .join('');
-
-  const rowsHtml = results
-    .map(
-      (r) => `<tr><td>${escHtml(r.id)}</td><td>${escHtml(r.module)}</td><td>${escHtml(r.name)}</td><td>${escHtml(r.priority)}</td><td class="${r.status.toLowerCase()}">${escHtml(r.status)}</td><td>${r.executionTimeMs} ms</td><td>${escHtml(r.actual)}</td></tr>`
-    )
-    .join('');
-
-  const htmlShell = (title, bodyContent) => `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>${escHtml(title)}</title>
-<style>
-  body{font-family:Inter,Segoe UI,sans-serif;background:#050814;color:#f8fafc;margin:0;padding:24px;}
-  .wrap{max-width:1280px;margin:0 auto;}
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0;}
-  .card{background:rgba(15,23,42,.85);border:1px solid rgba(148,163,184,.2);border-radius:14px;padding:16px;}
-  .val{font-size:26px;font-weight:800;margin-top:6px;color:#2dd4bf;}
-  .bar-row{display:grid;grid-template-columns:260px 1fr 56px;gap:10px;align-items:center;margin:8px 0;font-size:13px;}
-  .track{height:10px;background:#1e293b;border-radius:99px;overflow:hidden;}
-  .fill{height:100%;background:linear-gradient(90deg,#6366f1,#2dd4bf);}
-  table{width:100%;border-collapse:collapse;margin-top:14px;font-size:12.5px;}
-  th,td{padding:8px 10px;border-bottom:1px solid rgba(148,163,184,.14);text-align:left;}
-  th{color:#94a3b8;background:#0f172a;position:sticky;top:0;}
-  .passed{color:#2dd4bf;font-weight:700;}.failed{color:#fb7185;font-weight:700;}.skipped{color:#fbbf24;font-weight:700;}
-</style>
-</head>
-<body><div class="wrap">${bodyContent}</div></body></html>`;
-
-  const reportHtml = htmlShell(
-    'SleepTrack Selenium Web E2E Report',
-    `<h1>SleepTrack Live Web Selenium E2E Execution Report</h1>
-    <p>Target URL: <strong>${escHtml(baseUrl)}</strong> • Generated: ${escHtml(jsonPayload.generatedAt)}</p>
-    <div class="kpis">
-      <div class="card"><div>Total Tests</div><div class="val">${results.length}</div></div>
-      <div class="card"><div>Passed</div><div class="val">${passed.length}</div></div>
-      <div class="card"><div>Failed</div><div class="val" style="color:#fb7185">${failed.length}</div></div>
-      <div class="card"><div>Skipped</div><div class="val" style="color:#fbbf24">${skipped.length}</div></div>
-      <div class="card"><div>Success Rate</div><div class="val">${passPct}%</div></div>
-      <div class="card"><div>Duration</div><div class="val">${(durationMs / 1000).toFixed(1)}s</div></div>
-    </div>
-    <div class="card"><h2>Module Breakdown</h2>${modBarsHtml}</div>
-    <div class="card" style="margin-top:16px"><h2>Executed Test Cases (${results.length})</h2>
-    <table><thead><tr><th>ID</th><th>Module</th><th>Test Name</th><th>Priority</th><th>Status</th><th>Time</th><th>Actual Result</th></tr></thead>
-    <tbody>${rowsHtml}</tbody></table></div>`
-  );
-
-  const dashboardHtml = htmlShell(
-    'SleepTrack Web E2E QA Dashboard',
-    `<h1>SleepTrack Web E2E QA Dashboard</h1>
-    <p>Live Deployment: ${escHtml(baseUrl)} • Pass Rate: <strong>${passPct}%</strong></p>
-    <div class="card"><h2>Module Trend & Pass Rates</h2>${modBarsHtml}</div>
-    <div class="card" style="margin-top:16px"><h2>Captured Screenshots</h2><p>${screenshots.map((s) => escHtml(path.basename(s))).join(' • ') || 'None'}</p></div>`
-  );
-
-  fs.writeFileSync(path.join(htmlDir, 'execution-report.html'), reportHtml, 'utf8');
-  fs.writeFileSync(path.join(htmlDir, 'dashboard.html'), dashboardHtml, 'utf8');
-  fs.copyFileSync(path.join(htmlDir, 'execution-report.html'), path.join(localReportsDir, 'execution-report.html'));
-  fs.copyFileSync(jsonPath, path.join(localReportsDir, 'execution-results.json'));
-
   return {
     mainXlsx,
-    reportHtmlPath: path.join(htmlDir, 'execution-report.html'),
     summaryPath,
     jsonPath,
     metrics: jsonPayload.metrics,

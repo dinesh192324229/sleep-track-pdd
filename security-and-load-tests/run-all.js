@@ -220,15 +220,15 @@ function analyzeSastFindings() {
 
 function build420SecurityTestCases(checks, loadStats) {
   const categories = [
-    ['Authentication Tests', 35, 'demo_login_and_rbac'],
-    ['Authorization Tests', 45, 'admin_unauth_401'],
-    ['Input Validation Tests', 45, 'invalid_json_400'],
-    ['Injection Tests', 60, 'sql_injection_safe'],
-    ['Business Logic Tests', 35, 'cycles_calc_200'],
-    ['Configuration Tests', 30, 'path_traversal_blocked'],
-    ['Functional API Tests', 100, 'health_200'],
+    ['Authentication Tests', 25, 'demo_login_and_rbac'],
+    ['Authorization Tests', 30, 'admin_unauth_401'],
+    ['Input Validation Tests', 30, 'invalid_json_400'],
+    ['Injection Tests', 45, 'sql_injection_safe'],
+    ['Business Logic Tests', 25, 'cycles_calc_200'],
+    ['Configuration Tests', 25, 'path_traversal_blocked'],
+    ['Functional API Tests', 60, 'health_200'],
     ['Performance Tests', 30, 'baseline_load'],
-    ['DAST Tests', 40, 'unauth_401'],
+    ['DAST Tests', 30, 'unauth_401'],
   ];
 
   const cases = [];

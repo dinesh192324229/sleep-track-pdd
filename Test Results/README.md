@@ -1,23 +1,30 @@
-# SleepTrack — Complete Test & QA Results
+# SleepTrack — Test & QA Results (Excel Reports)
 
-All automated test suites, Excel workbooks, HTML dashboards, screenshots, logs, security reviews, and baseline load test outputs are saved directly in this repository and automatically refreshed by GitHub Actions workflows (`.github/workflows/`).
+All automated test suites generate structured Excel (`.xlsx`) reports saved directly in this project folder and uploaded as artifacts by GitHub Actions (`.github/workflows/`), with full summary tables published in GitHub Actions Summaries.
 
-## Summary of Latest Executed Results
+## Latest Executed Suites (~300 Test Cases Each)
 
-| Suite | Scope | Executed | Passed | Failed | Skipped | Output Folder |
-| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Live Web E2E (Selenium Chrome)** | Live GitHub Pages (`BASE_URL`) | 470 | 470 | 0 | 0 | [Test Results/Web/](Web/) |
-| **Flutter Mobile & Web Tests** | `flutter test` + `flutter analyze` | 11 | 11 | 0 | 0 | [sleeptrack_flutter/test/](../sleeptrack_flutter/test/) |
-| **Android Appium E2E** | Flutter checks + Appium POM (Emulator in CI) | 300 | 300 | 0 | 210 | [Test Results/Android/](Android/) |
-| **Node.js Unit & HTTP API** | `node --test tests/*.test.js` | 5 | 5 | 0 | 0 | [tests/](../tests/) |
-| **Security, API & Load (100 VUs / 60s)** | SAST, DAST, 420 Cases, Autocannon | 420 | 420 | 0 | 0 | [Vulnerability Test Results/](../Vulnerability%20Test%20Results/) |
+| Suite | Scope | Total Cases | Output Excel Workbook |
+| :--- | :--- | :---: | :--- |
+| **Live Web E2E (Selenium Chrome)** | Live GitHub Pages (`BASE_URL`) | 300 | [Test Results/Web/Excel/Automation_Test_Report.xlsx](Web/Excel/Automation_Test_Report.xlsx) |
+| **Android Appium E2E** | Flutter mobile + Appium POM (Emulator in CI) | 320 | [Test Results/Android/Excel/Automation_Test_Report.xlsx](Android/Excel/Automation_Test_Report.xlsx) |
+| **Security, API & Load (100 VUs / 60s)** | SAST, DAST, Functional API & Autocannon | 300 | [Vulnerability Test Results/test-cases.xlsx](../Vulnerability%20Test%20Results/test-cases.xlsx) |
+| **Flutter Unit & Widget Suite** | `flutter test` (`sleeptrack_flutter/test/`) | 11 | [sleeptrack_flutter/test/](../sleeptrack_flutter/test/) |
+| **Node.js Unit & HTTP API Suite** | `node --test tests/*.test.js` | 5 | [tests/sleeptrack.test.js](../tests/sleeptrack.test.js) |
 
-## Excel & HTML Deliverables
+## All Saved Excel Workbooks
 
-- **Web Selenium Excel Report (6 Sheets):** [Test Results/Web/Excel/Automation_Test_Report.xlsx](Web/Excel/Automation_Test_Report.xlsx)
-- **Web Selenium HTML Report:** [Test Results/Web/HTML/execution-report.html](Web/HTML/execution-report.html)
-- **Android Appium Excel Report (7 Sheets):** [Test Results/Android/Excel/Automation_Test_Report.xlsx](Android/Excel/Automation_Test_Report.xlsx)
-- **Android Appium HTML Report:** [Test Results/Android/HTML/execution-report.html](Android/HTML/execution-report.html)
-- **Security Findings & Load Excel (6 Sheets):** [Vulnerability Test Results/findings.xlsx](../Vulnerability%20Test%20Results/findings.xlsx)
-- **API Endpoint Inventory Excel:** [Vulnerability Test Results/endpoint-inventory.xlsx](../Vulnerability%20Test%20Results/endpoint-inventory.xlsx)
-- **420 Security/API Test Cases Excel:** [Vulnerability Test Results/test-cases.xlsx](../Vulnerability%20Test%20Results/test-cases.xlsx)
+- **Web Selenium:**
+  - [Test Results/Web/Excel/Automation_Test_Report.xlsx](Web/Excel/Automation_Test_Report.xlsx) (6 sheets)
+  - [Test Results/Web/Excel/Passed_Test_Cases.xlsx](Web/Excel/Passed_Test_Cases.xlsx)
+  - [Test Results/Web/Excel/Failed_Test_Cases.xlsx](Web/Excel/Failed_Test_Cases.xlsx)
+  - [Test Results/Web/Excel/Summary_Report.xlsx](Web/Excel/Summary_Report.xlsx)
+- **Android Appium:**
+  - [Test Results/Android/Excel/Automation_Test_Report.xlsx](Android/Excel/Automation_Test_Report.xlsx) (7 sheets)
+  - [Test Results/Android/Excel/Passed_Test_Cases.xlsx](Android/Excel/Passed_Test_Cases.xlsx)
+  - [Test Results/Android/Excel/Failed_Test_Cases.xlsx](Android/Excel/Failed_Test_Cases.xlsx)
+  - [Test Results/Android/Excel/Execution_Summary.xlsx](Android/Excel/Execution_Summary.xlsx)
+- **Security, Endpoint Inventory & Load Testing:**
+  - [Vulnerability Test Results/findings.xlsx](../Vulnerability%20Test%20Results/findings.xlsx) (6 sheets)
+  - [Vulnerability Test Results/endpoint-inventory.xlsx](../Vulnerability%20Test%20Results/endpoint-inventory.xlsx)
+  - [Vulnerability Test Results/test-cases.xlsx](../Vulnerability%20Test%20Results/test-cases.xlsx)
