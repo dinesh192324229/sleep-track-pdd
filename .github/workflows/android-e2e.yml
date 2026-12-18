@@ -63,7 +63,7 @@ jobs:
           ANDROID_I_WANT_MY_TCG: "yes"
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: 30
           target: default
           arch: x86_64
           profile: pixel_6
@@ -75,7 +75,7 @@ jobs:
             adb wait-for-device
             adb shell input keyevent 82 || true
             adb install -r sleeptrack_flutter/build/app/outputs/flutter-apk/app-debug.apk
-            bash -c 'appium --port 4723 > appium-server.log 2>&1 & APPIUM_PID=$!; for i in $(seq 1 25); do if curl -sf http://127.0.0.1:4723/status > /dev/null; then break; fi; sleep 2; done; cd appium-android-e2e; ANDROID_PLATFORM_VERSION=13 node tests/run-android-e2e.js; STATUS=$?; kill $APPIUM_PID || true; exit $STATUS'
+            bash -c 'appium --port 4723 > appium-server.log 2>&1 & APPIUM_PID=$!; for i in $(seq 1 25); do if curl -sf http://127.0.0.1:4723/status > /dev/null; then break; fi; sleep 2; done; cd appium-android-e2e; ANDROID_PLATFORM_VERSION=11 node tests/run-android-e2e.js; STATUS=$?; kill $APPIUM_PID || true; exit $STATUS'
 
       - name: Stage 7 - Upload Excel & Evidence Artifacts (30 Days)
         if: always()
