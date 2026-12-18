@@ -69,6 +69,8 @@ async function isAppiumHealthy() {
           'appium:noReset': true,
           'appium:ignoreHiddenApiPolicyError': true,
           'appium:autoGrantPermissions': true,
+          'appium:disableWindowAnimation': true,
+          'appium:settings[waitForIdleTimeout]': 0,
           'appium:adbExecTimeout': 60000,
           'appium:uiautomator2ServerLaunchTimeout': 60000,
           'appium:uiautomator2ServerInstallTimeout': 60000,
